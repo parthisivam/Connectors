@@ -1,0 +1,69 @@
+name: PR Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  frontend-build:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+      - name: Install dependencies
+        run: |
+          cd connector-ui
+          npm ci
+      - name: Build
+        run: |
+          cd connector-ui
+          npm run build
+
+  backend-check:
+    name: Backend import test
+    runs-on: ubuntu-latest
+    needs: frontend-build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          cd connector-api
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Import test
+        run: |
+          cd connector-api
+          python -c "import importlib,sys; importlib.import_module('app.main'); print('backend import OK')"
+
+  backend-tests:
+    name: Backend unit tests
+    runs-on: ubuntu-latest
+    needs: backend-check
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      - name: Install deps + pytest
+        run: |
+          cd connector-api
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+      - name: Run tests
+        run: |
+          cd connector-api
+          pytest -q
+
+# Notes:
+# - You must configure repository secrets: SMTP_SERVER, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM
+# - The email action used above (dawidd6/action-send-mail) requires those SMTP secrets. Alternatively use GitHub's native notifications or an external notification service.
